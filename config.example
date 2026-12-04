@@ -53,6 +53,16 @@ label_symbols=abcdefghijklmnopqrstuvwxyz
 # * `stdin` -- read region definitions from stdin
 source=stdin
 
+# With `source=detect`: join text-sized regions that sit on the
+# same line and are at most this many pixels apart, e.g. the words
+# of a terminal line. 0 turns joining off. 0 to 100.
+detect_join_gap=0
+
+# With `source=detect`: only regions at most this many pixels
+# tall are joined. Taller things, such as most buttons, are left
+# alone. 1 to 1000.
+detect_join_max_height=22
+
 # Label color for selectable regions
 label_color=#fffd
 

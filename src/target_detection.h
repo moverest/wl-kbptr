@@ -19,7 +19,8 @@
 EXTERNC int compute_target_from_img_buffer(
     void *data, uint32_t height, uint32_t width, uint32_t stride,
     enum wl_shm_format format, enum wl_output_transform transform,
-    struct rect initial_area, struct rect **areas
+    struct rect initial_area, double join_gap, double join_max_height,
+    struct rect **areas
 );
 
 #endif
