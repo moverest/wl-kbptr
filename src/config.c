@@ -87,6 +87,35 @@ static int parse_double(void *dest, char *value) {
     return 0;
 }
 
+static int
+parse_double_in_range(void *dest, char *value, double min, double max) {
+    char *end;
+    errno          = 0;
+    double decoded = strtod(value, &end);
+    if (end != value) {
+        // Blanks after the number are fine.
+        while (*end == ' ' || *end == '\t' || *end == '\r') {
+            end++;
+        }
+    }
+    if (end == value || *end != '\0' || errno == ERANGE ||
+        !(decoded >= min && decoded <= max)) {
+        LOG_ERR("Value should be a number between %g and %g.", min, max);
+        return 1;
+    }
+
+    *((double *)dest) = decoded;
+    return 0;
+}
+
+static int parse_detect_join_gap(void *dest, char *value) {
+    return parse_double_in_range(dest, value, 0, 100);
+}
+
+static int parse_detect_join_max_height(void *dest, char *value) {
+    return parse_double_in_range(dest, value, 1, 1000);
+}
+
 static int parse_uint8(void *dest, char *value) {
     int decoded = atoi(value);
     if (decoded < 0 || decoded >= 256) {
@@ -444,6 +473,18 @@ static struct section_def section_defs[] = {
             "Source of selectable regions. Possible values:\n"
             "* `detect` -- auto-detect regions with OpenCV\n"
             "* `stdin` -- read region definitions from stdin"
+        ),
+        MF_FIELD(
+            detect_join_gap, "0", parse_detect_join_gap, noop,
+            "With `source=detect`: join text-sized regions that sit on the\n"
+            "same line and are at most this many pixels apart, e.g. the words\n"
+            "of a terminal line. 0 turns joining off. 0 to 100."
+        ),
+        MF_FIELD(
+            detect_join_max_height, "22", parse_detect_join_max_height, noop,
+            "With `source=detect`: only regions at most this many pixels\n"
+            "tall are joined. Taller things, such as most buttons, are left\n"
+            "alone. 1 to 1000."
         ),
         MF_FIELD(
             label_color, "#fffd", parse_color, noop,

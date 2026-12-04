@@ -37,6 +37,8 @@ enum floating_mode_source {
 
 struct mode_floating_config {
     enum floating_mode_source source;
+    double                    detect_join_gap;
+    double                    detect_join_max_height;
     uint32_t                  label_color;
     uint32_t                  label_select_color;
     uint32_t                  unselectable_bg_color;
