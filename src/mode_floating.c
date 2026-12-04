@@ -10,6 +10,7 @@
 #include "utils_cairo.h"
 
 #include <cairo.h>
+#include <math.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -150,6 +151,100 @@ static bool floating_mode_key(
     return false;
 }
 
+static void rounded_rectangle(
+    cairo_t *cairo, double x, double y, double w, double h, double radius
+) {
+    radius = fmin(radius, fmin(w, h) / 2);
+
+    cairo_new_sub_path(cairo);
+    cairo_arc(cairo, x + w - radius, y + radius, radius, -M_PI / 2, 0);
+    cairo_arc(cairo, x + w - radius, y + h - radius, radius, 0, M_PI / 2);
+    cairo_arc(cairo, x + radius, y + h - radius, radius, M_PI / 2, M_PI);
+    cairo_arc(cairo, x + radius, y + radius, radius, M_PI, 3 * M_PI / 2);
+    cairo_close_path(cairo);
+}
+
+static void render_label(
+    cairo_t *cairo, struct mode_floating_config *config,
+    struct floating_mode_state *ms, label_selection_t *curr_label,
+    struct rect a, bool label_box
+) {
+    int  label_str_max_len = label_selection_str_max_len(curr_label) + 1;
+    char label_selected_str[label_str_max_len];
+    char label_unselected_str[label_str_max_len];
+
+    const double font_size =
+        compute_relative_font_size(&config->label_font_size, a.h);
+    cairo_set_font_size(cairo, font_size);
+    cairo_text_extents_t te_all;
+    label_selection_str(curr_label, label_selected_str);
+    cairo_text_extents(cairo, label_selected_str, &te_all);
+
+    label_selection_str_split(
+        curr_label, label_selected_str, label_unselected_str,
+        ms->label_selection->next
+    );
+
+    cairo_text_extents_t te_selected, te_unselected;
+    cairo_text_extents(cairo, label_selected_str, &te_selected);
+    cairo_text_extents(cairo, label_unselected_str, &te_unselected);
+
+    const bool left =
+        config->label_position == FLOATING_MODE_LABEL_POSITION_LEFT;
+
+    // The space between the label and its box, or the edge of the region.
+    const double pad_x = round(font_size * .3);
+    const double pad_y = round(font_size * .15);
+
+    double text_x =
+        left
+            ? a.x + pad_x
+            : a.x + (a.w - te_selected.x_advance - te_unselected.x_advance) / 2;
+    double text_y = a.y + (int)((a.h + te_all.height) / 2);
+
+    if (label_box) {
+        // Every box gets the same height: from the top of a tall letter to
+        // the bottom of a low one, or more if the label itself needs it.
+        cairo_text_extents_t te_ref;
+        cairo_text_extents(cairo, "dg", &te_ref);
+        const double top    = fmin(te_ref.y_bearing, te_all.y_bearing);
+        const double bottom = fmax(
+            te_ref.y_bearing + te_ref.height, te_all.y_bearing + te_all.height
+        );
+
+        const double box_w =
+            ceil(te_selected.x_advance + te_unselected.x_advance) + 2 * pad_x;
+        const double box_h = ceil(bottom - top) + 2 * pad_y;
+        const double box_x = left ? a.x : round(a.x + (a.w - box_w) / 2);
+        const double box_y = round(a.y + (a.h - box_h) / 2);
+
+        cairo_set_operator(cairo, CAIRO_OPERATOR_OVER);
+        rounded_rectangle(cairo, box_x, box_y, box_w, box_h, 3);
+        cairo_set_source_u32(cairo, config->label_bg_color);
+        cairo_fill(cairo);
+
+        // The border runs half a pixel inside the box.
+        if (box_w > 1 && box_h > 1) {
+            rounded_rectangle(
+                cairo, box_x + .5, box_y + .5, box_w - 1, box_h - 1, 2.5
+            );
+            cairo_set_source_u32(cairo, config->label_border_color);
+            cairo_set_line_width(cairo, 1);
+            cairo_stroke(cairo);
+        }
+
+        text_x = box_x + pad_x;
+        text_y = box_y + pad_y - top;
+    }
+
+    cairo_move_to(cairo, text_x, text_y);
+    cairo_set_operator(cairo, CAIRO_OPERATOR_OVER);
+    cairo_set_source_u32(cairo, config->label_select_color);
+    cairo_show_text(cairo, label_selected_str);
+    cairo_set_source_u32(cairo, config->label_color);
+    cairo_show_text(cairo, label_unselected_str);
+}
+
 void floating_mode_render(
     struct state *state, void *mode_state, cairo_t *cairo
 ) {
@@ -160,9 +255,9 @@ void floating_mode_render(
         label_selection_new(ms->label_symbols, ms->num_areas);
     label_selection_set_from_idx(curr_label, 0);
 
-    int  label_str_max_len = label_selection_str_max_len(curr_label) + 1;
-    char label_selected_str[label_str_max_len];
-    char label_unselected_str[label_str_max_len];
+    // A box is drawn behind each label when it has a visible color.
+    const bool label_box = (config->label_bg_color & 0xff) != 0 ||
+                           (config->label_border_color & 0xff) != 0;
 
     cairo_set_font_face(cairo, ms->label_font_face);
 
@@ -204,36 +299,25 @@ void floating_mode_render(
             cairo_set_line_width(cairo, 1);
             cairo_stroke(cairo);
 
-            cairo_set_font_size(
-                cairo, compute_relative_font_size(&config->label_font_size, a.h)
-            );
-            cairo_text_extents_t te_all;
-            label_selection_str(curr_label, label_selected_str);
-            cairo_text_extents(cairo, label_selected_str, &te_all);
-
-            label_selection_str_split(
-                curr_label, label_selected_str, label_unselected_str,
-                ms->label_selection->next
-            );
-
-            cairo_text_extents_t te_selected, te_unselected;
-            cairo_text_extents(cairo, label_selected_str, &te_selected);
-            cairo_text_extents(cairo, label_unselected_str, &te_unselected);
-
-            cairo_move_to(
-                cairo,
-                a.x +
-                    (a.w - te_selected.x_advance - te_unselected.x_advance) / 2,
-                a.y + (int)((a.h + te_all.height) / 2)
-            );
-            cairo_set_operator(cairo, CAIRO_OPERATOR_OVER);
-            cairo_set_source_u32(cairo, config->label_select_color);
-            cairo_show_text(cairo, label_selected_str);
-            cairo_set_source_u32(cairo, config->label_color);
-            cairo_show_text(cairo, label_unselected_str);
+            if (!label_box) {
+                render_label(cairo, config, ms, curr_label, a, false);
+            }
         }
 
         label_selection_incr(curr_label);
+    }
+
+    // The label boxes come after all the regions, so that no region is drawn
+    // over the box of another one.
+    if (label_box) {
+        label_selection_set_from_idx(curr_label, 0);
+        for (int i = 0; i < ms->num_areas; i++) {
+            if (label_selection_is_included(curr_label, ms->label_selection)) {
+                render_label(cairo, config, ms, curr_label, ms->areas[i], true);
+            }
+
+            label_selection_incr(curr_label);
+        }
     }
 
     label_selection_free(curr_label);

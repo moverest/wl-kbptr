@@ -276,6 +276,22 @@ static int parse_floating_mode_source_value(void *dest, char *value) {
     return 0;
 }
 
+static int parse_floating_mode_label_position(void *dest, char *value) {
+    enum floating_mode_label_position *out = dest;
+    if (strcmp(value, "center") == 0) {
+        *out = FLOATING_MODE_LABEL_POSITION_CENTER;
+    } else if (strcmp(value, "left") == 0) {
+        *out = FLOATING_MODE_LABEL_POSITION_LEFT;
+    } else {
+        LOG_ERR(
+            "Invalid label position '%s'. Should be 'center' or 'left'.", value
+        );
+        return 1;
+    }
+
+    return 0;
+}
+
 static int parse_click(void *dest, char *value) {
     enum click *out = dest;
     if (strcmp(value, "none") == 0) {
@@ -452,6 +468,21 @@ static struct section_def section_defs[] = {
         MF_FIELD(
             label_select_color, "#fd0d", parse_color, noop,
             "Label color for selected regions"
+        ),
+        MF_FIELD(
+            label_bg_color, "#0000", parse_color, noop,
+            "Background color of a box drawn behind each label, so that the\n"
+            "label stays readable without filling the whole region. The box\n"
+            "is drawn when this or `label_border_color` is not fully\n"
+            "transparent."
+        ),
+        MF_FIELD(
+            label_border_color, "#0000", parse_color, noop,
+            "Border color of the box behind each label"
+        ),
+        MF_FIELD(
+            label_position, "center", parse_floating_mode_label_position, noop,
+            "Where the label sits in its region: `center` or `left`"
         ),
         MF_FIELD(
             unselectable_bg_color, "#2226", parse_color, noop,

@@ -59,6 +59,18 @@ label_color=#fffd
 # Label color for selected regions
 label_select_color=#fd0d
 
+# Background color of a box drawn behind each label, so that the
+# label stays readable without filling the whole region. The box
+# is drawn when this or `label_border_color` is not fully
+# transparent.
+label_bg_color=#0000
+
+# Border color of the box behind each label
+label_border_color=#0000
+
+# Where the label sits in its region: `center` or `left`
+label_position=center
+
 # Background color for unselectable regions
 unselectable_bg_color=#2226
 

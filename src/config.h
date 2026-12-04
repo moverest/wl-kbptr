@@ -35,16 +35,24 @@ enum floating_mode_source {
     FLOATING_MODE_SOURCE_DETECT,
 };
 
+enum floating_mode_label_position {
+    FLOATING_MODE_LABEL_POSITION_CENTER,
+    FLOATING_MODE_LABEL_POSITION_LEFT,
+};
+
 struct mode_floating_config {
-    enum floating_mode_source source;
-    uint32_t                  label_color;
-    uint32_t                  label_select_color;
-    uint32_t                  unselectable_bg_color;
-    uint32_t                  selectable_bg_color;
-    uint32_t                  selectable_border_color;
-    char                     *label_font_family;
-    struct relative_font_size label_font_size;
-    char                     *label_symbols;
+    enum floating_mode_source         source;
+    uint32_t                          label_color;
+    uint32_t                          label_select_color;
+    uint32_t                          label_bg_color;
+    uint32_t                          label_border_color;
+    enum floating_mode_label_position label_position;
+    uint32_t                          unselectable_bg_color;
+    uint32_t                          selectable_bg_color;
+    uint32_t                          selectable_border_color;
+    char                             *label_font_family;
+    struct relative_font_size         label_font_size;
+    char                             *label_symbols;
 };
 
 struct mode_bisect_config {
